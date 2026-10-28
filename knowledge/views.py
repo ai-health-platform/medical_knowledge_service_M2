@@ -1,6 +1,10 @@
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+
+import os
+
+from knowledge.diagnosis.model import get_model
 from core.errors import ApiError
 from knowledge.diagnosis import engine
 from knowledge.diagnosis.engine import AnswerError
@@ -12,10 +16,15 @@ from knowledge.serializers import DiagnosisStepSerializer, GeneralQuestionSerial
 
 class HealthView(APIView):
     def get(self, request):
-        # Provisoire : à remplacer par l'état réel des index (knowledge/health.py).
+        model = get_model()
+        backend = os.environ.get("LLM_BACKEND") or "stub"
         return Response({
             "status": "ok",
-            "components": {"llm": "stub", "index": "loaded", "data_version": "demo-model"},
+            "components": {
+                "llm": "stub" if backend == "stub" else "up",
+                "index": "loaded",
+                "data_version": model.data_version,
+            },
         })
 
 

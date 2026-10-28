@@ -4,9 +4,9 @@ SQUELETTE D'ARCHITECTURE : aucune logique ici. À implémenter par le membre res
 """
 import math
 
-from knowledge.diagnosis import demo_model
 from knowledge.diagnosis.bayes import update_boolean
 from knowledge.diagnosis.emergency import EMERGENCY_MESSAGE, is_emergency
+from knowledge.diagnosis.model import get_model
 from knowledge.diagnosis.questions import choose_question
 from knowledge.diagnosis.state import decode_state, encode_state
 from knowledge.diagnosis.stop import should_stop
@@ -23,7 +23,6 @@ class AnswerError(Exception):
 
 
 def _floor4(x):
-    # arrondi vers le bas : la somme des probabilités ne dépasse jamais 1
     return math.floor(x * 10000) / 10000
 
 
@@ -55,9 +54,9 @@ def step(symptom=None, state=None, answer=None, model=None, now=None):
     """Une étape de diagnostic sans état. Retourne le `data` du contrat.
 
     Exactement un de symptom (1er appel) ou state (+ answer, appels suivants).
-    Lève state.StateError (jeton invalide) ou AnswerError (réponse rejetée).
+    Par défaut : présélection hybride sur les cas synthétiques (model.get_model()).
     """
-    model = model or demo_model.DEFAULT
+    model = model or get_model()
     if (symptom is None) == (state is None):
         raise ValueError("exactement un de symptom ou state")
 
@@ -81,9 +80,11 @@ def step(symptom=None, state=None, answer=None, model=None, now=None):
             return _emergency(len(answers))
 
     probs = _replay(candidates, answers, model)
+    # une question déjà posée ou déjà citée dans le symptôme n'est jamais reposée
     asked = [a["question_id"] for a in answers]
+    mentioned = getattr(model, "mentioned", lambda text: [])(symptom)
     stats = {q: model.p_yes(q, probs.keys()) for q in model.question_ids()}
-    best = choose_question(probs, stats, asked)
+    best = choose_question(probs, stats, asked + list(mentioned))
     reason = should_stop(probs, len(answers), best[1] if best else None)
 
     data = {
