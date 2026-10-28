@@ -1,7 +1,3 @@
-"""ROLE : Vues fines : valident, appellent rag.pipeline ou diagnosis.engine, mettent en forme selon le contrat.
-
-SQUELETTE D'ARCHITECTURE : aucune logique ici. À implémenter par le membre responsable.
-"""
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -9,12 +5,14 @@ from core.errors import ApiError
 from knowledge.diagnosis import engine
 from knowledge.diagnosis.engine import AnswerError
 from knowledge.diagnosis.state import StateError
-from knowledge.serializers import DiagnosisStepSerializer
+from knowledge.rag import pipeline
+from knowledge.rag.generator import LLMTimeout, LLMUnavailable, get_generator
+from knowledge.serializers import DiagnosisStepSerializer, GeneralQuestionSerializer
 
 
 class HealthView(APIView):
     def get(self, request):
-        # Modèle fictif temporaire : à remplacer par l'état réel des index (knowledge/health.py).
+        # Provisoire : à remplacer par l'état réel des index (knowledge/health.py).
         return Response({
             "status": "ok",
             "components": {"llm": "stub", "index": "loaded", "data_version": "demo-model"},
@@ -38,4 +36,22 @@ class DiagnosisStepView(APIView):
             )
         except (StateError, AnswerError) as e:
             raise ApiError("INVALID_REQUEST", "Requête invalide.", 400, details={"reason": e.reason})
+        return Response({"status": "success", "request_id": request.request_id, "data": data})
+
+
+class GeneralQuestionView(APIView):
+    def post(self, request):
+        serializer = GeneralQuestionSerializer(data=request.data)
+        if not serializer.is_valid():
+            raise ApiError(
+                "INVALID_REQUEST", "Requête invalide.", 400,
+                details={"fields": sorted(serializer.errors.keys())},
+            )
+        question = serializer.validated_data["question"]
+        try:
+            data = pipeline.answer(question, get_generator())
+        except LLMTimeout:
+            raise ApiError("SERVICE_TIMEOUT", "Le service n'a pas répondu dans le délai imparti.", 504, retryable=True)
+        except LLMUnavailable:
+            raise ApiError("SERVICE_UNAVAILABLE", "Le modèle est indisponible.", 503, retryable=True)
         return Response({"status": "success", "request_id": request.request_id, "data": data})

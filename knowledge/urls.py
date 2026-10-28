@@ -4,8 +4,9 @@ SQUELETTE D'ARCHITECTURE : aucune logique ici. À implémenter par le membre res
 """
 from django.urls import path
 
-from knowledge.views import DiagnosisStepView
+from knowledge.views import DiagnosisStepView, GeneralQuestionView
 
 urlpatterns = [
     path("diagnosis/steps", DiagnosisStepView.as_view()),
+    path("questions/general", GeneralQuestionView.as_view()),
 ]
