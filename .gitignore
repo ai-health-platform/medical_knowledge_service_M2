@@ -2,3 +2,7 @@
 # 
 #
 # ROLE : Ignore .env, environnements virtuels, caches Python, bases locales.
+__pycache__/
+*.pyc
+.env
+venv/
