@@ -1,3 +1,5 @@
 # Django, djangorestframework, numpy, faiss-cpu, requests, gunicorn (+ sentence-transformers en option, commenté).
 # Dépendances attendues (versions bornées à fixer à l'implémentation) :
 # Django 5.2 + DRF, numpy, faiss-cpu, BM25 implémenté dans le dépôt ; embeddings et LLM interchangeables par configuration
+Django>=5.2,<5.3
+djangorestframework>=3.15
