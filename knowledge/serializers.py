@@ -32,3 +32,9 @@ class DiagnosisStepSerializer(serializers.Serializer):
         if has_symptom and "answer" in attrs:
             raise serializers.ValidationError("answer interdit avec symptom")
         return attrs
+
+
+class GeneralQuestionSerializer(serializers.Serializer):
+    request_id = serializers.CharField(required=False, max_length=100)
+    question = serializers.CharField(max_length=2000)
+    parameters = serializers.DictField(required=False)
