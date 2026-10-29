@@ -10,6 +10,10 @@ class StopTests(unittest.TestCase):
     def test_confiance_atteinte(self):
         self.assertEqual(should_stop(SURE, 3, 0.5), "confidence_reached")
 
+    def test_pas_d_arret_sur_confiance_avant_le_minimum_de_questions(self):
+        self.assertIsNone(should_stop(SURE, 1, 0.5))
+        self.assertEqual(should_stop(SURE, 1, 0.5, min_questions=1), "confidence_reached")
+
     def test_marge_insuffisante(self):
         close = {"grippe": 0.78, "rhume": 0.77}
         self.assertNotEqual(should_stop(close, 3, 0.5), "confidence_reached")
