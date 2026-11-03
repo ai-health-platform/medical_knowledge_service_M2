@@ -1,6 +1,8 @@
 """Modèle du diagnostic construit sur les cas synthétiques : présélection hybride + statistiques."""
+import os
 from functools import lru_cache
 
+from knowledge.diagnosis import calibration
 from knowledge.diagnosis import cases as case_module
 from knowledge.diagnosis.preselect import preselect
 from knowledge.diagnosis.stats import compute_stats
@@ -27,6 +29,18 @@ class CaseModel:
         self.stats = compute_stats(self.train, self.evidence_ids)
         self.search = HybridSearch().build([case_module.case_text(c) for c in self.train])
         self.data_version = case_module.DATA_VERSION
+        self.temperature = 1.0
+        self.calibration_report = None
+        forced = os.environ.get("DIAG_CALIBRATION_T")
+        if forced not in (None, ""):
+            self.temperature = float(forced)
+        else:  # température réglée sur la validation uniquement
+            samples = calibration.collect_samples(self)
+            self.temperature = calibration.fit_temperature(samples)
+            self.calibration_report = calibration.report(samples, self.temperature)
+
+    def calibrate(self, probs):
+        return calibration.apply_temperature(probs, self.temperature)
 
     def preselect(self, symptom):
         probs = preselect(symptom, self.search, self.train)

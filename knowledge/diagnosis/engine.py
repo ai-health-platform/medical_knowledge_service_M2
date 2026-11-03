@@ -80,16 +80,19 @@ def step(symptom=None, state=None, answer=None, model=None, now=None):
             return _emergency(len(answers))
 
     probs = _replay(candidates, answers, model)
+    # probabilités affichées et testées pour l'arrêt : calibrées si le modèle l'est
+    calibrate = getattr(model, "calibrate", None)
+    shown = calibrate(probs) if calibrate else probs
     # une question déjà posée ou déjà citée dans le symptôme n'est jamais reposée
     asked = [a["question_id"] for a in answers]
     mentioned = getattr(model, "mentioned", lambda text: [])(symptom)
     stats = {q: model.p_yes(q, probs.keys()) for q in model.question_ids()}
     best = choose_question(probs, stats, asked + list(mentioned))
-    reason = should_stop(probs, len(answers), best[1] if best else None)
+    reason = should_stop(shown, len(answers), best[1] if best else None)
 
     data = {
-        "hypotheses": _hypotheses(probs),
-        "probabilities_calibrated": False,
+        "hypotheses": _hypotheses(shown),
+        "probabilities_calibrated": calibrate is not None,
         "questions_asked": len(answers),
         "disclaimer_required": True,
     }

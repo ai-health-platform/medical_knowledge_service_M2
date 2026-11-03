@@ -25,6 +25,9 @@ class Command(BaseCommand):
         results = ev.evaluate_diagnosis(model, queries, ev.cases_by_id(model))
         rows = [[name, f"{m['top1']:.3f}", f"{m['top3']:.3f}", f"{m['top5']:.3f}",
                  f"{m['questions']:.2f}", f"{m['ece']:.3f}"] for name, m in results.items()]
+        r = model.calibration_report
+        calib = (f"erreur de calibration sur la validation : {r['before']['ece']:.3f} avant, "
+                 f"{r['after']['ece']:.3f} après") if r else "température imposée par DIAG_CALIBRATION_T"
         table = ev.fmt_table(
             ["Méthode", "Top-1", "Top-3", "Top-5", "Questions (moy.)", "Erreur de calibration"], rows)
         report = (
@@ -33,7 +36,9 @@ class Command(BaseCommand):
             f"({options['set']})\n"
             "- Le patient simulé répond selon les preuves du cas ; symptôme initial : 1 à 3 preuves du cas\n"
             "- Mêmes règles d'arrêt, mêmes statistiques et même choix de question pour les deux méthodes\n"
-            "- Non faite : classifieur supervisé (référence 2), calibration, rapport de calibration\n\n"
+            f"- Calibration : température T = {model.temperature} réglée sur la validation uniquement "
+            f"({calib})\n"
+            "- Non faite : classifieur supervisé (référence 2)\n\n"
             f"{table}\n"
         )
         REPORTS.mkdir(exist_ok=True)

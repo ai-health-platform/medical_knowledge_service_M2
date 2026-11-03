@@ -48,15 +48,23 @@ class DiagnosisEvalTests(unittest.TestCase):
     def setUp(self):
         setup_env()
 
-    def test_deux_methodes_comparees(self):
+    def test_methodes_comparees(self):
         queries = ev.make_queries(MODEL.test)
         results = ev.evaluate_diagnosis(MODEL, queries, BY_ID)
-        self.assertEqual(set(results), {"Hybride + Bayes (retenue)", "Naïve Bayes complète (réf. 1)"})
+        self.assertEqual(len(results), 3)
+        self.assertIn("Hybride + Bayes, sans calibration", results)
+        self.assertIn("Naïve Bayes complète (réf. 1)", results)
+        self.assertTrue(any(name.startswith("Hybride + Bayes, calibrée") for name in results))
         for m in results.values():
             self.assertTrue(0.0 <= m["top1"] <= m["top3"] <= m["top5"] <= 1.0)
             self.assertTrue(0.0 <= m["ece"] <= 1.0)
             self.assertLessEqual(m["max_questions"], 8)
             self.assertGreater(m["top3"], 0.7)
+
+    def test_la_temperature_est_restituee_apres_evaluation(self):
+        before = MODEL.temperature
+        ev.evaluate_diagnosis(MODEL, ev.make_queries(MODEL.test), BY_ID)
+        self.assertEqual(MODEL.temperature, before)
 
     def test_calibration_parfaite_donne_zero(self):
         pairs = [(1.0, True)] * 5 + [(0.0, False)] * 5

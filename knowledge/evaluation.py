@@ -2,40 +2,20 @@
 
 Les cas sont synthétiques : les chiffres mesurent la méthode sur ces données, pas la médecine.
 """
-import random
 from collections import defaultdict
+from contextlib import contextmanager
 
-from knowledge.diagnosis import cases as case_module
 from knowledge.diagnosis.bayes import update_boolean
+from knowledge.diagnosis.calibration import calibration_error as _calibration_error
 from knowledge.diagnosis.engine import step
+from knowledge.diagnosis.queries import PHRASES, make_queries  # noqa: F401
 from knowledge.diagnosis.questions import choose_question
 from knowledge.diagnosis.stop import should_stop
-
-PHRASES = {
-    "fievre": "j'ai de la fièvre", "toux_seche": "toux sèche", "toux_grasse": "toux avec crachats",
-    "douleur_gorge": "mal à la gorge", "courbatures": "courbatures", "nez_qui_coule": "nez qui coule",
-    "essoufflement": "essoufflement", "eternuements": "éternuements", "fatigue": "très fatigué",
-    "frissons": "frissons", "maux_tete": "maux de tête",
-}
 
 
 def held_out(model):
     """Cas jamais utilisés pour construire l'index ni les statistiques."""
     return model.validation + model.test
-
-
-def make_queries(cases, max_evidence=3, seed=7):
-    """Un symptôme en langage naturel par cas (jusqu'à 3 preuves présentes, choix déterministe)."""
-    queries = []
-    for case in cases:
-        present = [e for e in sorted(case["evidence"]) if case["evidence"][e] == 1]
-        if not present:
-            continue
-        rng = random.Random(seed * 100003 + case["id"])
-        chosen = sorted(rng.sample(present, min(max_evidence, len(present))))
-        queries.append({"id": case["id"], "disease": case["disease"], "evidence": chosen,
-                        "text": ", ".join(PHRASES[e] for e in chosen)})
-    return queries
 
 
 # ---------------------------------------------------------------- recherche (US6)
@@ -120,41 +100,44 @@ def run_naive_bayes(model, query, case, max_steps=12):
     return [{"disease": d, "probability": p} for d, p in ranked[:5]], len(asked), reason
 
 
-def _calibration_error(pairs, bins=5):
-    """Erreur de calibration moyenne : écart entre confiance annoncée et réussite observée."""
-    if not pairs:
-        return 0.0
-    buckets = defaultdict(list)
-    for confidence, correct in pairs:
-        buckets[min(int(confidence * bins), bins - 1)].append((confidence, correct))
-    error = 0.0
-    for items in buckets.values():
-        mean_conf = sum(c for c, _ in items) / len(items)
-        accuracy = sum(1 for _, ok in items if ok) / len(items)
-        error += len(items) / len(pairs) * abs(mean_conf - accuracy)
-    return error
+@contextmanager
+def temperature(model, value):
+    """Fixe temporairement la température de calibration du modèle (1.0 = sans calibration)."""
+    previous = model.temperature
+    model.temperature = value
+    try:
+        yield
+    finally:
+        model.temperature = previous
+
+
+def _run_method(runner, model, queries, by_id):
+    top1 = top3 = top5 = 0
+    questions, pairs = [], []
+    for q in queries:
+        hyps, asked, _ = runner(model, q, by_id[q["id"]])
+        ranking = [h["disease"] for h in hyps]
+        true = q["disease"]
+        top1 += bool(ranking and ranking[0] == true)
+        top3 += true in ranking[:3]
+        top5 += true in ranking[:5]
+        questions.append(asked)
+        if hyps:
+            pairs.append((hyps[0]["probability"], ranking[0] == true))
+    n = len(queries)
+    return {"n": n, "top1": top1 / n, "top3": top3 / n, "top5": top5 / n,
+            "questions": sum(questions) / n, "max_questions": max(questions),
+            "ece": _calibration_error(pairs)}
 
 
 def evaluate_diagnosis(model, queries, cases_by_id):
-    runners = {"Hybride + Bayes (retenue)": run_hybrid, "Naïve Bayes complète (réf. 1)": run_naive_bayes}
+    """Méthode retenue sans puis avec calibration, et naïve Bayes complète."""
     out = {}
-    for name, runner in runners.items():
-        top1 = top3 = top5 = 0
-        questions, pairs = [], []
-        for q in queries:
-            hyps, asked, _ = runner(model, q, cases_by_id[q["id"]])
-            ranking = [h["disease"] for h in hyps]
-            true = q["disease"]
-            top1 += bool(ranking and ranking[0] == true)
-            top3 += true in ranking[:3]
-            top5 += true in ranking[:5]
-            questions.append(asked)
-            if hyps:
-                pairs.append((hyps[0]["probability"], ranking[0] == true))
-        n = len(queries)
-        out[name] = {"n": n, "top1": top1 / n, "top3": top3 / n, "top5": top5 / n,
-                     "questions": sum(questions) / n, "max_questions": max(questions),
-                     "ece": _calibration_error(pairs)}
+    with temperature(model, 1.0):
+        out["Hybride + Bayes, sans calibration"] = _run_method(run_hybrid, model, queries, cases_by_id)
+    out["Hybride + Bayes, calibrée (T=%.1f)" % model.temperature] = _run_method(
+        run_hybrid, model, queries, cases_by_id)
+    out["Naïve Bayes complète (réf. 1)"] = _run_method(run_naive_bayes, model, queries, cases_by_id)
     return out
 
 
