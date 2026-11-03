@@ -1,0 +1,71 @@
+import os
+import unittest
+
+from knowledge import evaluation as ev
+from knowledge.diagnosis.model import CaseModel
+
+MODEL = CaseModel()
+BY_ID = ev.cases_by_id(MODEL)
+
+
+def setup_env():
+    os.environ["DIAGNOSIS_STATE_SECRET"] = "test-secret"
+    os.environ["DIAGNOSIS_STATE_TTL_S"] = "3600"
+    os.environ["MAX_STATE_CHARS"] = "4096"
+    os.environ["DIAG_MAX_QUESTIONS"] = "8"
+    os.environ["DIAG_CONFIDENCE_STOP"] = "0.75"
+
+
+class QueriesTests(unittest.TestCase):
+    def test_requetes_deterministes(self):
+        a = ev.make_queries(ev.held_out(MODEL))
+        b = ev.make_queries(ev.held_out(MODEL))
+        self.assertEqual(a, b)
+
+    def test_requetes_hors_entrainement(self):
+        train_ids = {c["id"] for c in MODEL.train}
+        for q in ev.make_queries(ev.held_out(MODEL)):
+            self.assertNotIn(q["id"], train_ids)
+            self.assertTrue(1 <= len(q["evidence"]) <= 3)
+
+
+class RetrievalEvalTests(unittest.TestCase):
+    def test_trois_methodes_et_metriques_valides(self):
+        results = ev.evaluate_retrieval(MODEL, ev.make_queries(ev.held_out(MODEL)))
+        self.assertEqual(set(results), {"BM25 seul", "Vectoriel seul", "Hybride (RRF)"})
+        for m in results.values():
+            for key in ("top1", "top3", "recall_k", "mrr"):
+                self.assertTrue(0.0 <= m[key] <= 1.0)
+            self.assertLessEqual(m["top1"], m["top3"])
+            self.assertLessEqual(m["top3"], m["recall_k"])
+
+    def test_la_recherche_trouve_la_bonne_maladie_dans_le_top_3(self):
+        results = ev.evaluate_retrieval(MODEL, ev.make_queries(ev.held_out(MODEL)))
+        self.assertGreater(results["Hybride (RRF)"]["top3"], 0.8)
+
+
+class DiagnosisEvalTests(unittest.TestCase):
+    def setUp(self):
+        setup_env()
+
+    def test_deux_methodes_comparees(self):
+        queries = ev.make_queries(MODEL.test)
+        results = ev.evaluate_diagnosis(MODEL, queries, BY_ID)
+        self.assertEqual(set(results), {"Hybride + Bayes (retenue)", "Naïve Bayes complète (réf. 1)"})
+        for m in results.values():
+            self.assertTrue(0.0 <= m["top1"] <= m["top3"] <= m["top5"] <= 1.0)
+            self.assertTrue(0.0 <= m["ece"] <= 1.0)
+            self.assertLessEqual(m["max_questions"], 8)
+            self.assertGreater(m["top3"], 0.7)
+
+    def test_calibration_parfaite_donne_zero(self):
+        pairs = [(1.0, True)] * 5 + [(0.0, False)] * 5
+        self.assertAlmostEqual(ev._calibration_error(pairs), 0.0)
+
+    def test_calibration_trop_confiante(self):
+        pairs = [(0.9, True)] * 5 + [(0.9, False)] * 5   # 90 % annoncé, 50 % réel
+        self.assertAlmostEqual(ev._calibration_error(pairs), 0.4)
+
+
+if __name__ == "__main__":
+    unittest.main()
