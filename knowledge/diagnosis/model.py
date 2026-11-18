@@ -6,7 +6,7 @@ from knowledge.diagnosis import calibration
 from knowledge.diagnosis import cases as case_module
 from knowledge.diagnosis.preselect import preselect
 from knowledge.diagnosis.stats import compute_stats
-from knowledge.retrieval.search import HybridSearch
+from knowledge.retrieval import index_store
 from knowledge.retrieval.text import tokenize
 
 OPTIONS = ["oui", "non", "ne_sait_pas"]
@@ -27,8 +27,10 @@ class CaseModel:
         self.train, self.validation, self.test = case_module.split_cases(all_cases)
         self.evidence_ids = sorted(case_module.EVIDENCE)
         self.stats = compute_stats(self.train, self.evidence_ids)
-        self.search = HybridSearch().build([case_module.case_text(c) for c in self.train])
         self.data_version = case_module.DATA_VERSION
+        # index publié (build_index) s'il correspond exactement aux cas, sinon construit en mémoire
+        texts = [case_module.case_text(c) for c in self.train]
+        self.search, self.index_manifest, self.index_source = index_store.load_or_build(texts, self.data_version)
         self.temperature = 1.0
         self.calibration_report = None
         forced = os.environ.get("DIAG_CALIBRATION_T")

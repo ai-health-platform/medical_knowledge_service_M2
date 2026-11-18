@@ -22,7 +22,9 @@ EMERGENCY = {"status": "success", "request_id": "req-0200", "data": {
 GENERAL = {"status": "success", "request_id": "req-0400", "data": {
     "answer": "Ceci est une réponse de démonstration.", "sources": [], "fallback": False,
     "disclaimer_required": False}}
-HEALTH = {"status": "ok", "components": {"llm": "stub", "index": "loaded", "data_version": "synthetic-v1"}}
+HEALTH = {"status": "ok", "components": {"llm": "stub", "index": "loaded", "data_version": "synthetic-v1",
+                                         "index_fingerprint": "ef50b99de015a1b2", "index_source": "persisted"}}
+HEALTH_503 = {"status": "degraded", "components": {"llm": "stub", "index": "missing", "data_version": "unknown"}}
 ERROR_401 = {"status": "error", "request_id": "req-0300", "error": {
     "code": "UNAUTHORIZED", "message": "Jeton inter-composants absent ou invalide.", "retryable": False,
     "details": None}}
@@ -66,6 +68,9 @@ class RealResponsesTests(unittest.TestCase):
 
     def test_sante(self):
         self.assertConforme("/health", "get", 200, HEALTH)
+    
+    def test_sante_degradee(self):
+        self.assertConforme("/health", "get", 503, HEALTH_503)
 
     def test_erreurs(self):
         self.assertConforme("/v1/diagnosis/steps", "post", 401, ERROR_401)

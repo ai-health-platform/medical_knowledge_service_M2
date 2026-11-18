@@ -14,11 +14,16 @@ paths:
   /health:
     get:
       summary: Santé du service
-      description: Sans jeton. Répond 200 quand le service est prêt (le code 503 prévu par le contrat n'est pas encore implémenté).
+      description: Sans jeton. Répond 200 quand le service est prêt, 503 quand l'index ou le modèle ne peut pas être chargé.
       security: []
       responses:
         "200":
           description: Service prêt
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/HealthResponse"}
+        "503":
+          description: Index ou modèle non chargé (service dégradé)
           content:
             application/json:
               schema: {$ref: "#/components/schemas/HealthResponse"}
@@ -141,6 +146,11 @@ components:
             llm: {type: string, enum: [up, down, stub]}
             index: {type: string, enum: [loaded, missing]}
             data_version: {type: string}
+            index_fingerprint: {type: string, description: "Début de l'empreinte SHA-256 de l'index (manifeste)"}
+            index_source:
+              type: string
+              enum: [persisted, memory]
+              description: "persisted = index publié par build_index ; memory = construit au démarrage"
     DiagnosisRequest:
       type: object
       description: Exactement un de `symptom` ou `diagnosis_state` (avec `answer`).

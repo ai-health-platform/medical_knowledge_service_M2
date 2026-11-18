@@ -33,6 +33,12 @@ class LiveContractTests(SimpleTestCase):
     def test_sante(self):
         self.assertConforme("/health", "get", self.client.get("/health"))
 
+    def test_sante_degradee(self):
+        with patch("knowledge.views.get_model", side_effect=RuntimeError("index illisible")):
+            response = self.client.get("/health")
+        self.assertEqual(response.status_code, 503)
+        self.assertConforme("/health", "get", response)
+    
     def test_diagnostic_complet_conforme_a_chaque_etape(self):
         r = self.post(DIAG, {"request_id": "req-c1", "symptom": "fièvre et toux depuis 2 jours"})
         self.assertConforme(DIAG, "post", r)

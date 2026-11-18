@@ -6,3 +6,8 @@ __pycache__/
 *.pyc
 .env
 venv/
+
+var/index/*
+!var/index/.gitkeep
+var/index.tmp/
+var/index.old/
