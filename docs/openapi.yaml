@@ -1,4 +1,246 @@
-# SQUELETTE D'ARCHITECTURE : aucune logique ici. À implémenter par le membre responsable.
-# 
-#
-# ROLE : Contrat OpenAPI 3.0 de M2 (deux routes + health).
+openapi: 3.0.3
+info:
+  title: Service médical M2 (connaissances et diagnostic différentiel)
+  version: 1.0.0
+  description: |
+    Service interne appelé uniquement par l'orchestrateur M4. Réseau interne, jamais exposé au navigateur.
+    Deux routes : une étape de diagnostic sans état (jeton d'état renvoyé à chaque appel) et une réponse à une
+    question médicale générale par un LLM (version de base : aucune recherche documentaire, `sources` toujours vide).
+    Les hypothèses sont des estimations sur données synthétiques : ni diagnostic, ni traitement.
+servers:
+  - url: http://m2:8002
+    description: Réseau interne (port 8002)
+paths:
+  /health:
+    get:
+      summary: Santé du service
+      description: Sans jeton. Répond 200 quand le service est prêt (le code 503 prévu par le contrat n'est pas encore implémenté).
+      security: []
+      responses:
+        "200":
+          description: Service prêt
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/HealthResponse"}
+  /v1/diagnosis/steps:
+    post:
+      summary: Une étape de diagnostic différentiel (sans état)
+      description: |
+        Exactement un des deux, `symptom` (premier appel) ou `diagnosis_state` avec `answer` (appels suivants).
+        Le jeton `diagnosis_state` est signé, versionné, expire et est renvoyé sans modification.
+      parameters:
+        - {$ref: "#/components/parameters/RequestId"}
+      security:
+        - InternalToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/DiagnosisRequest"}
+            examples:
+              premier_appel:
+                value: {request_id: req-0101, symptom: "fièvre et toux depuis 2 jours"}
+              appel_suivant:
+                value:
+                  request_id: req-0102
+                  diagnosis_state: eyJ2IjoxLC4uLn0.sig
+                  answer: {question_id: douleur_gorge, value: oui}
+      responses:
+        "200":
+          description: Question suivante, hypothèses finales ou consigne d'urgence
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DiagnosisResponse"}
+        "400":
+          description: Requête invalide (`details.reason` = INVALID_STATE, UNKNOWN_QUESTION ou INVALID_ANSWER_VALUE le cas échéant)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "401":
+          description: Jeton inter-composants absent ou invalide
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "500":
+          description: Erreur interne
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+  /v1/questions/general:
+    post:
+      summary: Réponse à une question médicale générale
+      description: |
+        Réponse rédigée par un LLM encadré par un prompt système, sans recherche documentaire.
+        Question hors domaine médical, ou modèle incertain : `fallback` vrai et réponse de repli prudente.
+      parameters:
+        - {$ref: "#/components/parameters/RequestId"}
+      security:
+        - InternalToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/GeneralRequest"}
+            examples:
+              exemple:
+                value: {request_id: req-0009, question: "Quels sont les symptômes de la grippe ?"}
+      responses:
+        "200":
+          description: Réponse ou repli
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GeneralResponse"}
+        "400":
+          description: Question vide ou de plus de 2000 caractères
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "401":
+          description: Jeton inter-composants absent ou invalide
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "500":
+          description: Erreur interne
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "503":
+          description: LLM indisponible (SERVICE_UNAVAILABLE, relance utile)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "504":
+          description: Délai du LLM dépassé (SERVICE_TIMEOUT, relance utile)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+components:
+  securitySchemes:
+    InternalToken:
+      type: apiKey
+      in: header
+      name: X-Internal-Token
+  parameters:
+    RequestId:
+      name: X-Request-ID
+      in: header
+      required: false
+      description: Identifiant de requête (prioritaire sur le champ `request_id` du corps ; généré si absent).
+      schema: {type: string, maxLength: 100}
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, components]
+      properties:
+        status: {type: string, enum: [ok, degraded]}
+        components:
+          type: object
+          required: [llm, index, data_version]
+          properties:
+            llm: {type: string, enum: [up, down, stub]}
+            index: {type: string, enum: [loaded, missing]}
+            data_version: {type: string}
+    DiagnosisRequest:
+      type: object
+      description: Exactement un de `symptom` ou `diagnosis_state` (avec `answer`).
+      properties:
+        request_id: {type: string, maxLength: 100}
+        symptom: {type: string, maxLength: 500}
+        diagnosis_state: {type: string}
+        answer:
+          type: object
+          required: [question_id, value]
+          properties:
+            question_id: {type: string}
+            value: {oneOf: [{type: string}, {type: number}]}
+        parameters: {type: object}
+    DiagnosisResponse:
+      type: object
+      required: [status, request_id, data]
+      properties:
+        status: {type: string, enum: [success]}
+        request_id: {type: string}
+        data: {$ref: "#/components/schemas/DiagnosisData"}
+    DiagnosisData:
+      type: object
+      required: [state, hypotheses, probabilities_calibrated, questions_asked, disclaimer_required]
+      properties:
+        state: {type: string, enum: [in_progress, final, emergency]}
+        diagnosis_state: {type: string, description: "Présent seulement si state = in_progress"}
+        next_question:
+          type: object
+          description: Présent seulement si state = in_progress
+          required: [question_id, text, answer_type, options]
+          properties:
+            question_id: {type: string}
+            text: {type: string}
+            answer_type: {type: string, enum: [boolean, single_choice, scale]}
+            options: {type: array, items: {type: string}}
+        hypotheses:
+          type: array
+          maxItems: 5
+          description: Triées par probabilité décroissante, somme au plus égale à 1 ; vide en cas d'urgence
+          items:
+            type: object
+            required: [disease, probability]
+            properties:
+              disease: {type: string}
+              probability: {type: number, minimum: 0, maximum: 1}
+        probabilities_calibrated: {type: boolean}
+        questions_asked: {type: integer, minimum: 0}
+        stop_reason:
+          type: string
+          enum: [confidence_reached, max_questions, low_gain, no_question_left]
+          description: Présent seulement si state = final
+        emergency_message: {type: string, description: "Présent seulement si state = emergency"}
+        disclaimer_required: {type: boolean, description: Toujours vrai sur cette route}
+    GeneralRequest:
+      type: object
+      required: [question]
+      properties:
+        request_id: {type: string, maxLength: 100}
+        question: {type: string, minLength: 1, maxLength: 2000}
+        parameters: {type: object}
+    GeneralResponse:
+      type: object
+      required: [status, request_id, data]
+      properties:
+        status: {type: string, enum: [success]}
+        request_id: {type: string}
+        data:
+          type: object
+          required: [answer, sources, fallback, disclaimer_required]
+          properties:
+            answer: {type: string}
+            sources:
+              type: array
+              description: Toujours vide en version de base (RAG sourcé prévu en V2)
+              items:
+                type: object
+                required: [id, title, passage]
+                properties:
+                  id: {type: string}
+                  title: {type: string}
+                  passage: {type: string}
+            fallback: {type: boolean}
+            disclaimer_required: {type: boolean}
+    ErrorResponse:
+      type: object
+      required: [status, request_id, error]
+      properties:
+        status: {type: string, enum: [error]}
+        request_id: {type: string, nullable: true}
+        error:
+          type: object
+          required: [code, message, retryable, details]
+          properties:
+            code:
+              type: string
+              enum: [INVALID_REQUEST, UNAUTHORIZED, INTERNAL_ERROR, SERVICE_TIMEOUT, SERVICE_UNAVAILABLE]
+            message: {type: string}
+            retryable: {type: boolean}
+            details:
+              type: object
+              nullable: true
+              description: "Par exemple {reason: INVALID_STATE} ou {fields: [question]}"

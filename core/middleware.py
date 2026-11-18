@@ -1,15 +1,13 @@
-"""ROLE : X-Request-ID (en-tête prioritaire, sinon corps, sinon génération) et X-Internal-Token (échec fermé, /health public).
-
-SQUELETTE D'ARCHITECTURE : aucune logique ici. À implémenter par le membre responsable.
-"""
 import hmac
 import json
 import os
+import time
 import uuid
 
 from django.http import JsonResponse
 
 from core.errors import error_body
+from core.logging import log_request
 
 
 class RequestIdMiddleware:
@@ -36,6 +34,20 @@ class RequestIdMiddleware:
         request.request_id = request_id
         response = self.get_response(request)
         response["X-Request-ID"] = request_id
+        return response
+
+
+class RequestLogMiddleware:
+    """Une ligne de journal par requête : request_id, méthode, chemin, code, durée. Aucun contenu."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        start = time.monotonic()
+        response = self.get_response(request)
+        duration_ms = round((time.monotonic() - start) * 1000, 1)
+        log_request(request.request_id, request.method, request.path, response.status_code, duration_ms)
         return response
 
 

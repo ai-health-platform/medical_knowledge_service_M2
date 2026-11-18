@@ -43,6 +43,7 @@ INSTALLED_APPS = ["rest_framework", "knowledge"]
 
 MIDDLEWARE = [
     "core.middleware.RequestIdMiddleware",
+    "core.middleware.RequestLogMiddleware",
     "core.middleware.InternalTokenMiddleware",
 ]
 
@@ -59,4 +60,19 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [],
     "UNAUTHENTICATED_USER": None,
     "EXCEPTION_HANDLER": "core.errors.exception_handler",
+}
+
+# Journaux JSON corrélés par request_id : jamais de contenu de demande, de réponse ni de jeton
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"json": {"()": "core.logging.JsonFormatter"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "json"}},
+    "loggers": {
+        "m2": {
+            "handlers": ["console"],
+            "level": os.environ.get("LOG_LEVEL") or "INFO",
+            "propagate": False,
+        },
+    },
 }
