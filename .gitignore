@@ -11,3 +11,9 @@ var/index/*
 !var/index/.gitkeep
 var/index.tmp/
 var/index.old/
+
+demo/data/raw.xlsx
+
+# Données locales de démonstration
+demo/data/
+demo/output/
