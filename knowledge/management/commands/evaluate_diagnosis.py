@@ -1,7 +1,3 @@
-"""ROLE : Évalue top-1/3/5, nombre de questions, calibration, comparaison avec un Bayes naïf et un classifieur supervisé → reports/.
-
-SQUELETTE D'ARCHITECTURE : aucune logique ici. À implémenter par le membre responsable.
-"""
 from pathlib import Path
 
 from django.core.management.base import BaseCommand
@@ -13,7 +9,7 @@ REPORTS = Path(__file__).resolve().parents[3] / "reports"
 
 
 class Command(BaseCommand):
-    help = "Compare la méthode retenue (hybride + Bayes) à la naïve Bayes complète (top-k, questions, calibration)."
+    help = "Compare la méthode retenue (hybride + Bayes) aux deux références (naïve Bayes complète, classifieur supervisé)."
 
     def add_arguments(self, parser):
         parser.add_argument("--set", choices=["held_out", "validation", "test"], default="test",
@@ -31,14 +27,14 @@ class Command(BaseCommand):
         table = ev.fmt_table(
             ["Méthode", "Top-1", "Top-3", "Top-5", "Questions (moy.)", "Erreur de calibration"], rows)
         report = (
-            "# Évaluation du diagnostic (US10, partielle)\n\n"
+            "# Évaluation du diagnostic (US10)\n\n"
             f"- Jeu de cas : {model.data_version} (synthétique), patients simulés : {len(queries)} "
             f"({options['set']})\n"
             "- Le patient simulé répond selon les preuves du cas ; symptôme initial : 1 à 3 preuves du cas\n"
-            "- Mêmes règles d'arrêt, mêmes statistiques et même choix de question pour les deux méthodes\n"
+            "- Mêmes règles d'arrêt, mêmes statistiques et même choix de question pour toutes les méthodes\n"
+            "- Référence 2 : régression logistique multiclasse (numpy), entraînée sur l'entraînement seulement\n"
             f"- Calibration : température T = {model.temperature} réglée sur la validation uniquement "
-            f"({calib})\n"
-            "- Non faite : classifieur supervisé (référence 2)\n\n"
+            f"({calib})\n\n"
             f"{table}\n"
         )
         REPORTS.mkdir(exist_ok=True)
