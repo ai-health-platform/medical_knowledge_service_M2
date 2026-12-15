@@ -1,0 +1,593 @@
+{
+  "info": {
+    "name": "M2 - Service médical (diagnostic et question générale)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8002"
+    },
+    {
+      "key": "token",
+      "value": "un-jeton-de-test"
+    },
+    {
+      "key": "diagnosis_state",
+      "value": ""
+    },
+    {
+      "key": "question_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Santé du service",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/health",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('index chargé', () => pm.expect(pm.response.json().components.index).to.eql('loaded'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Diagnostic : premier appel (symptôme)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Internal-Token",
+            "value": "{{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/v1/diagnosis/steps",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "diagnosis",
+            "steps"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"request_id\": \"req-1001\", \"symptom\": \"fièvre et toux depuis 2 jours\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test('succès et request_id identique', () => { pm.expect(b.status).to.eql('success'); pm.expect(b.request_id).to.eql('req-1001'); });",
+              "pm.test('en cours avec question et jeton', () => { pm.expect(b.data.state).to.eql('in_progress'); pm.expect(b.data.next_question).to.exist; pm.expect(b.data.diagnosis_state).to.exist; });",
+              "pm.test('hypothèses triées et somme <= 1', () => { const p = b.data.hypotheses.map(h => h.probability); pm.expect(p).to.eql([...p].sort((a, c) => c - a)); pm.expect(p.reduce((s, x) => s + x, 0)).to.be.at.most(1); });",
+              "pm.test('avertissement requis', () => pm.expect(b.data.disclaimer_required).to.eql(true));",
+              "const saved = pm.response.json();",
+              "if (saved.data && saved.data.diagnosis_state) { pm.collectionVariables.set('diagnosis_state', saved.data.diagnosis_state); }",
+              "if (saved.data && saved.data.next_question) { pm.collectionVariables.set('question_id', saved.data.next_question.question_id); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Diagnostic : réponse oui (à relancer jusqu'à final)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Internal-Token",
+            "value": "{{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/v1/diagnosis/steps",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "diagnosis",
+            "steps"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"request_id\": \"req-1002\", \"diagnosis_state\": \"{{diagnosis_state}}\", \"answer\": {\"question_id\": \"{{question_id}}\", \"value\": \"oui\"}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test('état valide', () => pm.expect(['in_progress', 'final']).to.include(b.data.state));",
+              "pm.test('une question de plus', () => pm.expect(b.data.questions_asked).to.be.at.least(1));",
+              "pm.test('raison d arrêt en fin de diagnostic', () => { if (b.data.state === 'final') { pm.expect(b.data.stop_reason).to.exist; } });",
+              "const saved = pm.response.json();",
+              "if (saved.data && saved.data.diagnosis_state) { pm.collectionVariables.set('diagnosis_state', saved.data.diagnosis_state); }",
+              "if (saved.data && saved.data.next_question) { pm.collectionVariables.set('question_id', saved.data.next_question.question_id); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Diagnostic : urgence (douleur thoracique)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Internal-Token",
+            "value": "{{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/v1/diagnosis/steps",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "diagnosis",
+            "steps"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"request_id\": \"req-1003\", \"symptom\": \"douleur thoracique intense qui irradie dans le bras gauche\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test('urgence immédiate', () => { pm.expect(b.data.state).to.eql('emergency'); pm.expect(b.data.emergency_message).to.exist; pm.expect(b.data.hypotheses).to.eql([]); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Sans jeton interne (401)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/v1/diagnosis/steps",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "diagnosis",
+            "steps"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"request_id\": \"req-1004\", \"symptom\": \"toux\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401', () => pm.response.to.have.status(401));",
+              "pm.test('UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Jeton d'état altéré (400 INVALID_STATE)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Internal-Token",
+            "value": "{{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/v1/diagnosis/steps",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "diagnosis",
+            "steps"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"request_id\": \"req-1005\", \"diagnosis_state\": \"abc.def\", \"answer\": {\"question_id\": \"fievre\", \"value\": \"oui\"}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));",
+              "pm.test('INVALID_STATE', () => { const e = pm.response.json().error; pm.expect(e.code).to.eql('INVALID_REQUEST'); pm.expect(e.details.reason).to.eql('INVALID_STATE'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Valeur hors options (400 INVALID_ANSWER_VALUE)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Internal-Token",
+            "value": "{{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/v1/diagnosis/steps",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "diagnosis",
+            "steps"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"request_id\": \"req-1006\", \"diagnosis_state\": \"{{diagnosis_state}}\", \"answer\": {\"question_id\": \"{{question_id}}\", \"value\": \"peut-etre\"}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));",
+              "pm.test('INVALID_ANSWER_VALUE', () => pm.expect(pm.response.json().error.details.reason).to.eql('INVALID_ANSWER_VALUE'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Symptôme et jeton ensemble (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Internal-Token",
+            "value": "{{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/v1/diagnosis/steps",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "diagnosis",
+            "steps"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"request_id\": \"req-1007\", \"symptom\": \"toux\", \"diagnosis_state\": \"abc.def\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));",
+              "pm.test('INVALID_REQUEST', () => pm.expect(pm.response.json().error.code).to.eql('INVALID_REQUEST'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - Question générale (LLM)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Internal-Token",
+            "value": "{{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/v1/questions/general",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "questions",
+            "general"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"request_id\": \"req-2001\", \"question\": \"Quels sont les symptômes de la grippe ?\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json().data;",
+              "pm.test('réponse non vide, sans sources, sans repli', () => { pm.expect(d.answer).to.be.a('string').and.not.empty; pm.expect(d.sources).to.eql([]); pm.expect(d.fallback).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 - Question hors domaine (repli)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Internal-Token",
+            "value": "{{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/v1/questions/general",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "questions",
+            "general"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"request_id\": \"req-2002\", \"question\": \"Quelle est la capitale de la France ?\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('repli', () => { const d = pm.response.json().data; pm.expect(d.fallback).to.eql(true); pm.expect(d.sources).to.eql([]); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 - Question vide (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Internal-Token",
+            "value": "{{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/v1/questions/general",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "questions",
+            "general"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"request_id\": \"req-2003\", \"question\": \"   \"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));",
+              "pm.test('INVALID_REQUEST', () => pm.expect(pm.response.json().error.code).to.eql('INVALID_REQUEST'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 - Question générale sans jeton (401)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/v1/questions/general",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "questions",
+            "general"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"request_id\": \"req-2004\", \"question\": \"Comment prévenir l hypertension ?\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

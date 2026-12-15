@@ -2,3 +2,24 @@
 # 
 #
 # ROLE : Ignore .env, environnements virtuels, caches Python, bases locales.
+__pycache__/
+*.pyc
+.env
+venv/
+
+var/index/*
+!var/index/.gitkeep
+var/index.tmp/
+var/index.old/
+
+demo/data/raw.xlsx
+
+# Données locales de démonstration
+demo/data/
+demo/output/
+
+# Fichier de données du diagnostic
+data/*.csv
+data/*.xlsx
+var/dataset_cache_*
+demo/
