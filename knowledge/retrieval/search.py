@@ -1,6 +1,4 @@
 """ROLE : Façade hybride : search(query, k) → passages classés avec scores BM25, FAISS et RRF.
-
-SQUELETTE D'ARCHITECTURE : aucune logique ici. À implémenter par le membre responsable.
 """
 from knowledge.retrieval.bm25 import BM25
 from knowledge.retrieval.embeddings import HashingEmbedder

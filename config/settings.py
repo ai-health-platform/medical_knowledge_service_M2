@@ -3,8 +3,6 @@
   - ALLOWED_HOSTS lu dans DJANGO_ALLOWED_HOSTS (en Docker : le nom du service, ex. m1)
   - EXCEPTION_HANDLER DRF = gestionnaire d'erreurs du dépôt ; parseur JSON uniquement
   - journaux JSON corrélés par request_id, jamais de contenu de demande ni de donnée de santé
-
-SQUELETTE D'ARCHITECTURE : aucune logique ici. À implémenter par le membre responsable.
 """
 
 import os

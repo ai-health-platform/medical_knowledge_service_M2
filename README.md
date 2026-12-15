@@ -1,6 +1,13 @@
 # medical-knowledge-service — M2 — Service médical (connaissances et diagnostic)
 
-> **Squelette d'architecture** : ce dépôt contient l'arborescence, le rôle de chaque fichier et les contrats à respecter. **Aucune logique n'est écrite** : c'est au responsable (Membre 2) de l'implémenter.
+> **Statut** : service fonctionnel. Le diagnostic utilise le jeu de données du projet (nettoyé puis échantillonné) et la question générale est confiée à un LLM cadré par un prompt système.
+
+### Lancer le service avec le jeu de données
+1. Renseigner `.env` : `DIAG_DATA_FILE` (fichier CSV ou XLSX avec une colonne conversation et une colonne maladie), `LLM_BACKEND`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`. Sans `DIAG_DATA_FILE`, le service utilise des cas inventés (tests).
+2. `python manage.py clean_data` : nettoyage de tout le fichier, bilan dans `reports/nettoyage_data.md`.
+3. `python manage.py build_index` puis `python manage.py evaluate_report` : index et rapport dans `reports/rapport_evaluation_M2.md`.
+4. `python manage.py runserver 8002`, puis `python dialogue.py` pour un diagnostic en ligne de commande.
+Le modèle utilise jusqu'à `DIAG_DATA_MAX_PER_DISEASE` cas par maladie (100 par défaut) ; seules les réponses Oui/Non sont gardées.
 
 ## 1. Rôle
 Répondre aux questions d'information médicale générales avec un LLM cadré par un prompt système (version de base : pas de recherche documentaire, pas de références ; RAG sourcé prévu en V2), et proposer des hypothèses de maladies classées par un diagnostic bayésien adaptatif, sans état côté service. Aucun diagnostic ferme, aucune prescription.
