@@ -1,11 +1,11 @@
 # Rapport d'évaluation et de calibration : module M2
 
-Date : 2026-11-30 · jeu de cas : synthetic-v1 (synthétique) · cas : 252 entraînement, 72 validation, 36 test · recherche vectorielle : faiss
+Date : 2026-12-13 · jeu de cas : dataset-f0f68828 · cas : 3213 entraînement, 917 validation, 458 test · recherche vectorielle : faiss
 
 ## 1. Protocole
 
 - Patients simulés : pour chaque cas hors entraînement, 1 à 3 preuves présentes sont tirées au hasard (graine fixe) et donnent le symptôme initial ; le patient répond ensuite selon les preuves du cas.
-- Recherche : 108 cas hors entraînement (validation et test). Diagnostic : 36 cas du jeu de test figé.
+- Recherche : 1375 cas hors entraînement (validation et test). Diagnostic : 458 cas du jeu de test figé.
 - Mêmes statistiques, mêmes règles d'arrêt et même choix de question (gain d'information) pour toutes les méthodes de diagnostic ; seule la façon d'obtenir les probabilités ou la décision finale change.
 - Le jeu de test n'a servi ni à régler les seuils ni à calibrer : la température est réglée sur la validation uniquement.
 
@@ -13,28 +13,28 @@ Date : 2026-11-30 · jeu de cas : synthetic-v1 (synthétique) · cas : 252 entra
 
 | Méthode | Top-1 | Top-3 | Recall@6 | MRR |
 |---|---|---|---|---|
-| BM25 seul | 59.3 % | 91.7 % | 98.1 % | 0.758 |
-| Vectoriel seul | 62.0 % | 91.7 % | 95.4 % | 0.765 |
-| Hybride (RRF) | 61.1 % | 91.7 % | 96.3 % | 0.762 |
+| BM25 seul | 84.6 % | 96.5 % | 98.2 % | 0.907 |
+| Vectoriel seul | 79.1 % | 94.0 % | 96.4 % | 0.864 |
+| Hybride (RRF) | 84.4 % | 96.4 % | 98.0 % | 0.904 |
 
-**Lecture :** l'hybride obtient 61.1 % en Top-1, contre 62.0 % pour la meilleure recherche seule (Vectoriel seul) : écart de -0.9 point(s), pour une incertitude d'environ ±9.2 point(s) à 95 % (écart non significatif).
+**Lecture :** l'hybride obtient 84.4 % en Top-1, contre 84.6 % pour la meilleure recherche seule (BM25 seul) : écart de -0.2 point(s), pour une incertitude d'environ ±1.9 point(s) à 95 % (écart non significatif).
 
 ## 3. Diagnostic différentiel (US10)
 
 | Méthode | Top-1 | Top-3 | Top-5 | Questions (moy.) | Erreur de calibration |
 |---|---|---|---|---|---|
-| Hybride + Bayes, sans calibration | 55.6 % | 91.7 % | 94.4 % | 3.39 | 0.275 |
-| Hybride + Bayes, calibrée (T=1.3) | 55.6 % | 91.7 % | 94.4 % | 3.92 | 0.239 |
-| Naïve Bayes complète (réf. 1) | 72.2 % | 94.4 % | 100.0 % | 4.56 | 0.060 |
-| Classifieur supervisé (réf. 2) | 69.4 % | 94.4 % | 100.0 % | 4.56 | 0.070 |
+| Hybride + Bayes, sans calibration | 87.8 % | 96.9 % | 98.0 % | 1.23 | 0.071 |
+| Hybride + Bayes, calibrée (T=1.7) | 88.0 % | 97.4 % | 98.0 % | 1.74 | 0.038 |
+| Naïve Bayes complète (réf. 1) | 85.2 % | 97.8 % | 98.9 % | 8.00 | 0.613 |
+| Classifieur supervisé (réf. 2) | 92.6 % | 98.7 % | 98.9 % | 8.00 | 0.524 |
 
-**Lecture :** la meilleure précision Top-1 est obtenue par « Naïve Bayes complète (réf. 1) » (72.2 %, incertitude d'environ ±14.6 point(s) pour 36 cas) ; le moins de questions est posé par « Hybride + Bayes, sans calibration » (3.39 en moyenne).
+**Lecture :** la meilleure précision Top-1 est obtenue par « Classifieur supervisé (réf. 2) » (92.6 %, incertitude d'environ ±2.4 point(s) pour 458 cas) ; le moins de questions est posé par « Hybride + Bayes, sans calibration » (1.23 en moyenne).
 
 ## 4. Calibration (US8-7)
 
-- Température T = 1.3, réglée sur 72 patients simulés de validation (p proportionnelle à p^(1/T)).
-- Validation : erreur de calibration 0.110 avant, 0.057 après ; log-vraisemblance négative 1.306 avant, 1.282 après.
-- Test : erreur de calibration 0.275 sans calibration, 0.239 avec ; questions en moyenne 3.39 contre 3.92 ; Top-1 55.6 % contre 55.6 %.
+- Température T = 1.7, réglée sur 917 patients simulés de validation (p proportionnelle à p^(1/T)).
+- Validation : erreur de calibration 0.072 avant, 0.027 après ; log-vraisemblance négative 0.949 avant, 0.899 après.
+- Test : erreur de calibration 0.071 sans calibration, 0.038 avec ; questions en moyenne 1.23 contre 1.74 ; Top-1 87.8 % contre 88.0 %.
 
 ## 5. Seuils retenus (DV-09)
 
@@ -48,22 +48,22 @@ Date : 2026-11-30 · jeu de cas : synthetic-v1 (synthétique) · cas : 252 entra
 | Cas retenus avant regroupement (N) | 30 | valeur de départ |
 | Maladies candidates (K) | 6 | valeur de départ |
 | Température du softmax de présélection | 0.1 | non réglée sur la validation |
-| Température de calibration | 1.3 | réglée sur la validation |
+| Température de calibration | 1.7 | réglée sur la validation |
 
 Ces valeurs sont à valider avec le professeur : aucune n'a été optimisée sur le jeu de test.
 
 ## 6. Limites
 
-- Données synthétiques : les profils de maladies sont inventés ; les probabilités n'ont aucune valeur médicale.
-- Peu de maladies (6) et des cas simulés : les scores sont plus élevés que sur de vrais dossiers.
+- Données du fichier dataset-f0f68828 (à décrire : source, synthétiques ou non) : les probabilités n'ont aucune valeur médicale.
+- Nombre limité de maladies (49) et patients simulés : les scores sont plus élevés que sur de vrais dossiers.
 - Embeddings par hachage (hors ligne), pas un modèle sémantique : le gain de la recherche vectorielle est sous-estimé.
-- Jeu de test de 36 cas : l'incertitude est de l'ordre de ±15 points sur le Top-1.
+- Jeu de test de 458 cas : l'incertitude est de l'ordre de ±4 points sur le Top-1.
 - La liste des signes graves (urgence) est provisoire et à valider (DV-11).
 
 ## 7. Conclusion
 
 - Recherche : l'hybride est au moins équivalent aux recherches seules.
-- Diagnostic : la calibration réduit l'erreur de calibration sur le test (0.239 contre 0.275).
-- Référence supervisée : 69.4 % en Top-1 contre 55.6 % pour la méthode retenue calibrée.
-- Méthode retenue contre naïve Bayes complète : Top-1 55.6 % contre 72.2 % (écart de -16.7 point(s), au-delà de l'incertitude d'environ ±16.2 point(s)) ; moins de questions (3.92 contre 4.56).
+- Diagnostic : la calibration réduit l'erreur de calibration sur le test (0.038 contre 0.071).
+- Référence supervisée : 92.6 % en Top-1 contre 88.0 % pour la méthode retenue calibrée.
+- Méthode retenue contre naïve Bayes complète : Top-1 88.0 % contre 85.2 % (écart de +2.8 point(s), dans la limite de l'incertitude d'environ ±3.0 point(s)) ; moins de questions (1.74 contre 8.00).
 - La méthode retenue est conservée seulement si elle apporte un avantage mesuré ou si l'explicabilité justifie son coût (guide, section 10) : lire ces chiffres avec le professeur.

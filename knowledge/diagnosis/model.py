@@ -53,6 +53,8 @@ class CaseModel:
     def mentioned(self, symptom):
         """Preuves déjà citées dans le symptôme : on ne les redemande pas."""
         tokens = set(tokenize(symptom))
+        if case_module.DATA_FILE:  # tous les mots de la question doivent être dans le symptôme
+            return [e for e in self.evidence_ids if set(case_module.EVIDENCE[e][1]) <= tokens]
         return [e for e in self.evidence_ids if tokens & MARKERS[e]]
 
     def question_ids(self):

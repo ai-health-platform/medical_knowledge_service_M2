@@ -12,6 +12,7 @@ MEDICAL_STEMS = (
     "diabet", "sante", "medic", "infect", "virus", "vaccin", "allerg", "cancer",
     "cardi", "poumon", "sang", "cholesterol", "asthme", "migraine", "angine",
     "bronchite", "maux", "fatigue", "sommeil", "nausee", "vomi", "traitement",
+    "hepatit", "tubercul", "contagi", "se transmet",
     "prevenir", "prevention", "tension arterielle", "mal de", "mal a",
 )
 
@@ -19,7 +20,7 @@ DIAGNOSIS_REQUEST = re.compile(
     r"\b(est ce que j ai|ai je|suis je|quel est mon diagnostic|de quoi je souffre)\b"
 )
 FORBIDDEN_IN_ANSWER = re.compile(
-    r"\b(vous avez (la|le|une|un) |vous souffrez d|vous etes atteint|"
+    r"\b(?<!\bsi )(?<!\bquand )(?<!\blorsque )(vous avez (la|le|une|un) |vous souffrez d|vous etes atteint|"
     r"je vous prescris|je vous recommande de prendre|prenez \d+)"
 )
 PERSONAL = re.compile(r"\b(j ai|je|mon|ma|mes|moi)\b")

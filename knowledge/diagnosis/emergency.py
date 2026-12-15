@@ -14,6 +14,7 @@ SEVERE_RULES = [
     (("thoracique", "poitrine"), ("essouffl", "souffle")),
     (("thoracique", "poitrine"), ("bras gauche",)),
     (("thoracique", "poitrine"), ("irradi",)),
+    (("thoracique", "poitrine"), ("respirer", "respiration")),
 ]
 
 # Identifiants de preuves graves du catalogue (data/symptom_catalog.json), à remplir après DV-11.

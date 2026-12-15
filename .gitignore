@@ -17,3 +17,8 @@ demo/data/raw.xlsx
 # Données locales de démonstration
 demo/data/
 demo/output/
+
+# Fichier de données du diagnostic
+data/*.csv
+data/*.xlsx
+var/dataset_cache_*

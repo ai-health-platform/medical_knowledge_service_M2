@@ -62,7 +62,7 @@ def simulate_posterior(model, text, case, max_steps=12):
         if should_stop(probs, len(asked), best[1] if best else None):
             break
         asked.append(best[0])
-        answer = "oui" if case["evidence"].get(best[0]) == 1 else "non"
+        answer = {1: "oui", 0: "non"}.get(case["evidence"].get(best[0]), "ne_sait_pas")
         probs = update_boolean(probs, model.p_yes(best[0], probs.keys()), answer)
     return probs
 

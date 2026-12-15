@@ -48,6 +48,7 @@ class OpenAICompatibleGenerator:
             data=body,
             headers={
                 "Content-Type": "application/json",
+                "User-Agent": "medical-knowledge-service/1.0",
                 "Authorization": "Bearer " + os.environ.get("LLM_API_KEY", ""),
             },
         )

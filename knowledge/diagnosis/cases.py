@@ -7,7 +7,11 @@ SQUELETTE D'ARCHITECTURE : aucune logique ici. À implémenter par le membre res
 Les profils ci-dessous sont inventés pour le mini MVP : ils ne sont pas des données médicales.
 Un vrai jeu de type DDXPlus pourra les remplacer sans changer le reste du code.
 """
+import os
 import random
+import sys
+
+from knowledge.diagnosis import dataset
 
 DATA_VERSION = "synthetic-v1"
 
@@ -79,3 +83,21 @@ def case_text(case):
         if value == 1:
             words.extend(EVIDENCE[evidence_id][1])
     return " ".join(words)
+
+
+# ---------------------------------------------------------------- jeu de données réel du projet (CSV / XLSX)
+# Si DIAG_DATA_FILE est défini, les cas inventés ci-dessus sont remplacés par ceux du fichier.
+# Sans cette variable (et pendant `manage.py test`), rien ne change.
+DATA_FILE = "" if sys.argv[1:2] == ["test"] else os.environ.get("DIAG_DATA_FILE", "")
+
+if DATA_FILE:
+    EVIDENCE, _DATASET_CASES, DATA_VERSION = dataset.load(
+        DATA_FILE,
+        top_diseases=int(os.environ.get("DIAG_DATA_TOP_DISEASES") or 0),  # 0 = toutes
+        max_per_disease=int(os.environ.get("DIAG_DATA_MAX_PER_DISEASE") or 100),
+        min_count=int(os.environ.get("DIAG_DATA_MIN_COUNT") or 20),
+    )
+
+    def generate_cases(per_disease=60, seed=42):
+        """Cas lus dans le fichier de données (les arguments sont sans effet)."""
+        return list(_DATASET_CASES)

@@ -14,8 +14,9 @@ def compute_stats(train_cases, evidence_ids):
     p_yes = {e: {} for e in evidence_ids}
     for disease in diseases:
         subset = [c for c in train_cases if c["disease"] == disease]
-        n = len(subset)
         for e in evidence_ids:
+            # seuls les cas où la question a été posée comptent
+            n = sum(1 for c in subset if e in c["evidence"])
             yes = sum(c["evidence"].get(e, 0) for c in subset)
             p_yes[e][disease] = (yes + 1) / (n + 2)
     return {"prior": prior, "p_yes": p_yes}

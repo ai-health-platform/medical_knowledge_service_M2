@@ -68,7 +68,7 @@ def _retrieval_metrics(rows, k):
 # ---------------------------------------------------------------- diagnostic (US10)
 
 def _answer(case, question_id):
-    return "oui" if case["evidence"].get(question_id) == 1 else "non"
+    return {1: "oui", 0: "non"}.get(case["evidence"].get(question_id), "ne_sait_pas")
 
 
 def run_hybrid(model, query, case, now=1000, max_steps=12):
@@ -124,7 +124,8 @@ def run_classifier(model, query, case, max_steps=12):
     _, asked, mentioned, reason = _naive_bayes_loop(model, query, case, max_steps)
     evidence = {e: 1 for e in mentioned}
     for q in asked:
-        evidence[q] = case["evidence"].get(q, 0)
+        if q in case["evidence"]:
+            evidence[q] = case["evidence"][q]
     return get_classifier(model).top(evidence, 5), len(asked), reason
 
 
@@ -207,7 +208,7 @@ def _env(name, default):
 def build_report(model, retrieval, diagnosis, n_retrieval, n_test):
     """Rapport d'évaluation et de calibration (texte Markdown), avec tous les chiffres issus des mesures."""
     lines = ["# Rapport d'évaluation et de calibration : module M2", ""]
-    lines.append("Date : %s · jeu de cas : %s (synthétique) · cas : %d entraînement, %d validation, %d test · "
+    lines.append("Date : %s · jeu de cas : %s · cas : %d entraînement, %d validation, %d test · "
                  "recherche vectorielle : %s" % (
                      datetime.now(timezone.utc).strftime("%Y-%m-%d"), model.data_version, len(model.train),
                      len(model.validation), len(model.test), model.search.vectors.backend))
@@ -288,9 +289,11 @@ def build_report(model, retrieval, diagnosis, n_retrieval, n_test):
 
     # --- limites et conclusion
     lines += ["## 6. Limites", "",
+              ("- Données du fichier %s (à décrire : source, synthétiques ou non) : les probabilités n'ont aucune "
+               "valeur médicale." % model.data_version) if model.data_version.startswith("dataset-") else
               "- Données synthétiques : les profils de maladies sont inventés ; les probabilités n'ont aucune valeur "
               "médicale.",
-              "- Peu de maladies (%d) et des cas simulés : les scores sont plus élevés que sur de vrais dossiers." % len(
+              "- Nombre limité de maladies (%d) et patients simulés : les scores sont plus élevés que sur de vrais dossiers." % len(
                   {c["disease"] for c in model.train}),
               "- Embeddings par hachage (hors ligne), pas un modèle sémantique : le gain de la recherche vectorielle "
               "est sous-estimé.",
