@@ -4,3 +4,4 @@ numpy
 faiss-cpu
 openpyxl
 gunicorn
+pyyaml
