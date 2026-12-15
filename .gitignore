@@ -22,3 +22,4 @@ demo/output/
 data/*.csv
 data/*.xlsx
 var/dataset_cache_*
+demo/

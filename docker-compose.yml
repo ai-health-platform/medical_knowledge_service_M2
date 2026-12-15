@@ -1,0 +1,19 @@
+services:
+  m2:
+    build: .
+    image: medical-knowledge-service-m2
+    ports:
+      - "8002:8002"
+    env_file: .env
+    environment:
+      DJANGO_DEBUG: "0"
+      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,m2"
+      DIAG_DATA_FILE: "data/raw.xlsx"      # fichier monté ci-dessous, jamais copié dans l'image
+      INDEX_DIR: "var/index"
+    volumes:
+      - ./data:/app/data:ro
+      - m2_var:/app/var
+    restart: unless-stopped
+
+volumes:
+  m2_var:

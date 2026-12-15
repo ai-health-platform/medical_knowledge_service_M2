@@ -1,1 +1,29 @@
-# ROLE : CI : checkout, Python 3.12, installation, `manage.py check`, `manage.py test`, puis job `docker build`.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    env:
+      DJANGO_SECRET_KEY: ci-secret
+      DJANGO_DEBUG: "1"
+      INTERNAL_TOKEN: ci-token
+      DIAGNOSIS_STATE_SECRET: ci-state-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python manage.py check
+      - run: python manage.py test
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: tests
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t medical-knowledge-service-m2 .
