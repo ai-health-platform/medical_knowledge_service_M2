@@ -26,4 +26,4 @@ jobs:
     needs: tests
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t medical-knowledge-service-m2 .
+      - run: docker build --build-arg PYTHON_BASE=mirror.gcr.io/library/python:3.12-slim -t medical-knowledge-service-m2 .
