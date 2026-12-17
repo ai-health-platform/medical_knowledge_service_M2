@@ -22,8 +22,30 @@ jobs:
       - run: python manage.py test
 
   docker:
+    permissions: {contents: read, packages: write}
     runs-on: ubuntu-latest
     needs: tests
     steps:
       - uses: actions/checkout@v4
-      - run: docker build --build-arg PYTHON_BASE=mirror.gcr.io/library/python:3.12-slim -t medical-knowledge-service-m2 .
+        with: {persist-credentials: false}
+      - run: docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --label "org.opencontainers.image.revision=$GITHUB_SHA" --build-arg PYTHON_BASE=mirror.gcr.io/library/python:3.12-slim -t medical-knowledge-service-m2 .
+      - name: Publish tested image to GHCR
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/integration/fix-m2')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LOCAL_IMAGE: medical-knowledge-service-m2
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          channel=integration
+          if [[ "$GITHUB_REF_NAME" == main ]]; then channel=main; fi
+          docker tag "$LOCAL_IMAGE" "$image:sha-$GITHUB_SHA"
+          docker push "$image:sha-$GITHUB_SHA"
+          head=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" | jq -er '.object.sha')
+          if [[ "$head" == "$GITHUB_SHA" ]]; then
+            docker tag "$LOCAL_IMAGE" "$image:$channel"
+            docker push "$image:$channel"
+          fi
