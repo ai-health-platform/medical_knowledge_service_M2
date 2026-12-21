@@ -30,7 +30,7 @@ class RequestIdMiddleware:
     def __call__(self, request):
         request_id = request.headers.get("X-Request-ID") or self._from_body(request)
         if not request_id:
-            request_id = "req-" + uuid.uuid4().hex[:12]
+            request_id = "req-" + uuid.uuid4().hex[:8]
         request.request_id = request_id
         response = self.get_response(request)
         response["X-Request-ID"] = request_id

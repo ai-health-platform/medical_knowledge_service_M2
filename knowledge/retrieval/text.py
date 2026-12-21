@@ -20,4 +20,6 @@ def normalize(text):
 
 
 def tokenize(text):
-    return [t for t in normalize(text).split() if t not in STOPWORDS and len(t) > 1]
+    forms = {"tousse", "tousses", "toussent", "toussez", "toussons", "tousser"}
+    return ["toux" if t in forms else t for t in normalize(text).split()
+            if t not in STOPWORDS and len(t) > 1]
